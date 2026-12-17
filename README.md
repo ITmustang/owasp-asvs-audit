@@ -1,72 +1,79 @@
+# ASVS Triage Tool
 
-# ASVS Assessment Tool
+A fast, **keyword-based first-pass triage** aid that maps a source tree against the
+[OWASP Application Security Verification Standard (ASVS) 5.0](https://github.com/OWASP/ASVS).
+It greps the code for patterns associated with each ASVS requirement area and
+produces an HTML report plus a machine-readable JSON file.
 
-A professional, automated static analysis tool for evaluating application source code against the [OWASP Application Security Verification Standard (ASVS) 5.0](https://owasp.org/www-project-application-security-verification-standard/). Designed for security teams, auditors, and developers, this tool generates a CERT-In style HTML report with summary charts, risk matrix, and actionable recommendations.
+> **This is not a verified audit.** It reports whether *evidence of a relevant
+> control* exists — not whether the control is implemented correctly. Every row
+> needs manual confirmation against the official standard. Use it as a checklist
+> and a starting point, not as a compliance result.
 
-## Why Use This Tool?
+## What it does
 
-Modern applications face a wide range of security threats. Ensuring compliance with industry standards like OWASP ASVS is critical for reducing risk, meeting regulatory requirements, and building user trust. Manual reviews are time-consuming and error-prone. This tool automates the assessment process, providing:
-- Rapid, repeatable, and objective security verification
-- Early detection of vulnerabilities and gaps in security controls
-- Actionable recommendations for remediation
-- Professional, audit-ready reporting for stakeholders
+- Loads ASVS 5.0 requirements from the official CSV (bundled, or pass `--csv`).
+- Indexes the source tree once and searches it with a small table of rules, one
+  per ASVS area (injection, auth, crypto, TLS, headers, config, logging, …).
+- Reports each requirement with a status and a confidence level.
+- Collects **risk indicators** (dangerous patterns such as `eval(`, `md5` on
+  passwords, `rejectUnauthorized:false`, hardcoded secrets) once per area — as
+  facts about the codebase, not as per-requirement verdicts.
+- Emits an HTML report and a JSON file for CI or further processing.
 
-## Importance of ASVS Assessment Tool
+### Statuses (deliberately not "Pass"/"Fail")
 
-The ASVS Assessment Tool bridges the gap between security standards and real-world codebases. It empowers organizations to:
-- Benchmark their application security posture against a globally recognized standard
-- Identify and prioritize high-risk areas for improvement
-- Demonstrate due diligence to customers, partners, and regulators
-- Integrate security into the software development lifecycle (SDLC)
+| Status | Meaning |
+|---|---|
+| 🔎 Evidence Found (verify) | A relevant control pattern is present. Confirm it is correct and applied everywhere it should be. |
+| ▢ No Evidence | No relevant pattern matched. May be a real gap, or simply not applicable. |
+| 📝 Manual Review | No automated rule covers this requirement. |
+| ⚠️ Risk Indicator | A dangerous pattern was found (listed in its own section). Inspect first. |
 
-By automating ASVS checks, this tool helps teams achieve higher security assurance with less manual effort, supporting both compliance and continuous improvement.
-
-## Features
-- Automated static code analysis mapped to ASVS 5.0 requirements
-- Professional HTML report with:
-  - Executive Summary, Objective, Scope, Methodology, Technical Summary
-  - Interactive summary chart and risk matrix
-  - Section-by-section findings with evidence and recommendations
-- Fine-tuned pattern matching to minimize false positives
-- MIT License
+Each automated row also carries a **confidence** (High / Medium / Low) reflecting
+how reliably the keyword indicates the control is really present.
 
 ## Usage
 
 ### Prerequisites
-- Python 3.7+
-- Place the ASVS CSV file (`OWASP_Application_Security_Verification_Standard_5.0.0_en.csv`) in the same directory as the tool
+- Python 3.7+ (standard library only — no dependencies)
+- The ASVS CSV in the working directory, or pass `--csv <path>`
 
-### Run the Tool
+### Run
 ```
-python asvs_assessment_tool.py <source_code_directory> --output <report_file.html>
+python asvs_assessment_tool.py <source_dir> [options]
 ```
+
+Options:
+- `--output FILE`   HTML report path (default `asvs_report.html`)
+- `--json FILE`     JSON output path (default: alongside `--output`)
+- `--csv FILE`      ASVS CSV file (default: bundled 5.0.0 CSV)
+- `--project NAME`  Project name for the report (default: source dir name)
+
 Example:
 ```
-python asvs_assessment_tool.py juice-shop-master --output asvs_full_report.html
+python asvs_assessment_tool.py ./myapp --project "My App" --output myapp.html
 ```
 
-### Output
-- Generates a professional HTML report (`asvs_full_report.html` by default) with summary, risk matrix, and detailed findings.
+### Languages scanned
+`.js .jsx .ts .tsx .mjs .cjs .py .rb .php .java .kt .kts .smali .cs .go .swift
+.scala .rs .c .cc .cpp .m .mm` plus config files (`.json .yml .yaml .xml .toml
+.ini .conf .cfg .properties .gradle .env .plist`). Common vendor/build dirs
+(`node_modules`, `vendor`, `dist`, `.git`, …) are skipped.
 
-## Report Sections
-- Executive Summary
-- Objective
-- Scope
-- Approach & Methodology
-- Technical Summary
-- Interactive Summary Chart
-- Risk Matrix
-- Table of Contents
-- Detailed Section-by-Section Findings
+## Limitations
+
+This tool does keyword/regex matching, not data-flow or semantic analysis.
+Finding `helmet` does not mean headers are configured correctly; not finding a
+pattern does not mean a control is missing. It cannot verify business logic,
+access control coverage, or configuration correctness. Treat every "Evidence
+Found" as "maybe" and every "Risk Indicator" as "look here first", and always
+verify against [OWASP/ASVS](https://github.com/OWASP/ASVS).
 
 ## License
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).
 
-## Contributing
-Pull requests and suggestions are welcome! Please open an issue to discuss your ideas or report bugs.
-
-## Author
-- Developed by BlackkHawkk
-
----
-For more information on ASVS, visit the [OWASP ASVS Project](https://owasp.org/www-project-application-security-verification-standard/).
+## Credits
+ASVS requirements © the OWASP ASVS project. Original tool by BlackkHawkk;
+reframed as a triage aid with per-requirement evidence, confidence levels,
+separated risk indicators, broader language support and JSON output.
